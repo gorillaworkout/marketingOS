@@ -16,6 +16,7 @@ data/partnership-evidence/
 data/generated-image-meta/
 data/generated-image-originals/
 data/image-assets/
+data/upload-chunks/
 data/*.db
 data/*.db-journal
 data/*.db-wal

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { MAX_MULTI_UPLOAD_FILES, MAX_UPLOAD_BYTES, selectUploadFiles, validItemsForImport } from '@/lib/monthly-report/multi-file-upload';
+import { createFileUploader, fileTooLargeMessage, MAX_UPLOAD_FILE_BYTES, type FileUploader } from '@/lib/chunked-upload/client';
 import { Button, DataTableFrame, EmptyState, FilterGroup, FormField, PageHeader, PageStack, Panel, SectionHeader, Select, StatusBadge, TextInput, Toolbar } from '@/components/ui/dashboard';
 import { formatAmount, formatDateTimeWib, formatInteger } from '@/components/monthly-report/brand';
 import { DailyFtdPanel } from '@/components/monthly-report/DailyFtdPanel';
@@ -34,7 +35,7 @@ type CardConfig = { title: string; description: string; accept: string; endpoint
 
 const AUTO_CARD: CardConfig = {
   title: 'Upload file',
-  description: 'Drop or pick up to 10 files at once (25 MB each): daily onboarding summary (obd_kyc), user_approved Metabase export, or classic onboarding event export. Each file is detected independently. FTD is entered per day in Daily FTD below.',
+  description: 'Drop or pick up to 10 files at once (500 MB each; larger files upload in parts): daily onboarding summary (obd_kyc), user_approved Metabase export, or classic onboarding event export. Each file is detected independently. FTD is entered per day in Daily FTD below.',
   accept: '.xlsx,.xls,.csv',
   endpoint: '/api/monthly-report/uploads/auto',
 };
@@ -178,6 +179,7 @@ export default function MonthlyReportUploadsPage() {
 type QueueItem = {
   id: string;
   file: File;
+  uploader: FileUploader;
   status: 'queued' | 'previewing' | 'ready' | 'error' | 'importing' | 'done';
   preview: Preview | null;
   result: Preview | null;
@@ -210,11 +212,7 @@ function MultiFileUploadCard({ card, onDone }: { card: CardConfig; onDone: () =>
     const params = new URLSearchParams({ mode: 'preview', fileName: item.file.name });
     if (offsetParam) params.set('offset', offsetParam);
     try {
-      const response = await fetch(`${card.endpoint}?${params}`, {
-        method: 'POST',
-        body: item.file,
-        headers: { 'Content-Type': 'application/octet-stream' },
-      });
+      const response = await item.uploader.post(Object.fromEntries(params.entries()));
       const data = await response.json().catch(() => ({ error: 'Unexpected response' }));
       if (data.error) {
         patchItem(item.id, { status: 'error', error: { message: data.error, hints: data.hints }, preview: null });
@@ -253,6 +251,7 @@ function MultiFileUploadCard({ card, onDone }: { card: CardConfig; onDone: () =>
       fresh.push({
         id: `${idPrefix}-${seq.current}`,
         file,
+        uploader: createFileUploader(file, card.endpoint),
         status: 'queued',
         preview: null,
         result: null,
@@ -289,11 +288,7 @@ function MultiFileUploadCard({ card, onDone }: { card: CardConfig; onDone: () =>
     const params = new URLSearchParams({ mode: 'commit', fileName: item.file.name, expect: item.preview.detectedKind });
     if (offsetParam) params.set('offset', offsetParam);
     try {
-      const response = await fetch(`${card.endpoint}?${params}`, {
-        method: 'POST',
-        body: item.file,
-        headers: { 'Content-Type': 'application/octet-stream' },
-      });
+      const response = await item.uploader.post(Object.fromEntries(params.entries()));
       const data = await response.json().catch(() => ({ error: 'Unexpected response' }));
       if (data.error || !response.ok || !data.ok) {
         patchItem(item.id, {
@@ -447,6 +442,7 @@ function MultiFileUploadCard({ card, onDone }: { card: CardConfig; onDone: () =>
  */
 function UploadCard({ card, kind: fixedKind, onDone, primary }: { card: CardConfig; kind?: Kind; onDone: () => void; primary?: boolean }) {
   const [file, setFile] = useState<File | null>(null);
+  const [uploader, setUploader] = useState<FileUploader | null>(null);
   const [dragging, setDragging] = useState(false);
   const [offsetChoice, setOffsetChoice] = useState('auto');
   const [customOffset, setCustomOffset] = useState('');
@@ -457,7 +453,21 @@ function UploadCard({ card, kind: fixedKind, onDone, primary }: { card: CardConf
   const inputRef = useRef<HTMLInputElement>(null);
   const kind: DetectedKind | null = fixedKind ?? preview?.detectedKind ?? result?.detectedKind ?? null;
 
-  const pick = (next: File | null) => { setFile(next); setPreview(null); setResult(null); setError(null); };
+  const pick = (next: File | null) => {
+    void uploader?.abort();
+    setUploader(null);
+    setFile(null);
+    setPreview(null);
+    setResult(null);
+    setError(null);
+    if (!next) return;
+    if (next.size > MAX_UPLOAD_FILE_BYTES) {
+      setError({ message: fileTooLargeMessage() });
+      return;
+    }
+    setFile(next);
+    setUploader(createFileUploader(next, card.endpoint));
+  };
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDragging(false);
@@ -466,7 +476,7 @@ function UploadCard({ card, kind: fixedKind, onDone, primary }: { card: CardConf
   };
 
   const send = async (mode: 'preview' | 'commit') => {
-    if (!file) return;
+    if (!file || !uploader) return;
     setBusy(mode);
     setError(null);
     const params = new URLSearchParams({ mode, fileName: file.name });
@@ -474,7 +484,7 @@ function UploadCard({ card, kind: fixedKind, onDone, primary }: { card: CardConf
     if (offset) params.set('offset', offset);
     if (mode === 'commit' && !fixedKind && preview?.detectedKind) params.set('expect', preview.detectedKind);
     try {
-      const response = await fetch(`${card.endpoint}?${params}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } });
+      const response = await uploader.post(Object.fromEntries(params.entries()));
       const data = await response.json().catch(() => ({ error: 'Unexpected response' }));
       if (data.error) { setError({ message: data.error, hints: data.hints }); if (mode === 'preview') setPreview(null); }
       else if (mode === 'preview') { setPreview(data); setResult(null); }
@@ -504,7 +514,7 @@ function UploadCard({ card, kind: fixedKind, onDone, primary }: { card: CardConf
               className={`flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-[var(--mos-radius-control)] border border-dashed px-4 py-5 text-center text-xs transition-colors ${dragging ? 'border-[rgba(46,181,196,0.7)] bg-[rgba(46,181,196,0.08)]' : 'border-[var(--mos-border)] bg-[var(--mos-raised)]'}`}
             >
               <span className="font-medium text-[var(--mos-text-secondary)]">{file ? file.name : 'Drop a file here or click to choose'}</span>
-              <span className="mt-1 text-[var(--mos-text-faint)]">{file ? `${formatInteger(Math.ceil(file.size / 1024))} KB · click to change` : '.xlsx or .csv, up to 25 MB'}</span>
+              <span className="mt-1 text-[var(--mos-text-faint)]">{file ? `${formatInteger(Math.ceil(file.size / 1024))} KB · click to change` : '.xlsx or .csv, up to 500 MB'}</span>
               <input ref={inputRef} type="file" accept={card.accept} className="sr-only" onChange={e => pick(e.target.files?.[0] ?? null)} />
             </div>
           ) : (

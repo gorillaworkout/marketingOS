@@ -131,7 +131,7 @@ Users can enter wrong data, so everything an agent types stays editable:
 
 ## Bulk Upload tab
 
-- Upload the workbook (.xlsx, ≤ 25 MB). Preview parses every monthly sheet and shows per sheet: agent-days,
+- Upload the workbook (.xlsx, ≤ 500 MB; files over 25 MB are sent in ~25 MB chunks and assembled on the server). Preview parses every monthly sheet and shows per sheet: agent-days,
   leave days, complaints, notes, plus warnings; and how many rows are new vs already stored.
 - Name mapping: each Excel name is matched (1) to an agent alias already stored, (2) to a user whose name equals the
   Excel name (case-insensitive), (3) to a CS user whose first name matches uniquely. Users already linked to an agent are matched only through that

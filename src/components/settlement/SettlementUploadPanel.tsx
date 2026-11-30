@@ -1,11 +1,11 @@
 'use client';
 
-import { forwardRef, useImperativeHandle, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { Button, DataTableFrame, Panel, SectionHeader, StatusBadge } from '@/components/ui/dashboard';
 import { formatInteger } from '@/components/monthly-report/brand';
+import { createFileUploader, fileTooLargeMessage, MAX_UPLOAD_FILE_BYTES, type FileUploader } from '@/lib/chunked-upload/client';
 
 const ENDPOINT = '/api/settlement-report/uploads';
-const MAX_BYTES = 25 * 1024 * 1024;
 
 type Preview = {
   ok: boolean; error?: string; expected?: string[]; detectedKind?: string | null; detectedLabel?: string; fileName?: string;
@@ -16,16 +16,12 @@ type Preview = {
 };
 type Item = { file: File; state: 'previewing' | 'ready' | 'importing' | 'done' | 'failed'; preview?: Preview };
 
-async function post(file: File, query: string): Promise<Preview> {
-  const response = await fetch(`${ENDPOINT}?${query}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } });
-  try { return (await response.json()) as Preview; } catch { return { ok: false, error: `Upload failed (${response.status})` }; }
-}
-
 export interface SettlementUploadHandle { choose: (files: FileList | File[] | null) => void }
 
 /** Settlement uploads: CRM deposit / withdrawal xlsx, MT5 Deposit & Withdrawal CSV, Dealing FTD list. Detected by content. */
 export const SettlementUploadPanel = forwardRef<SettlementUploadHandle, { onImported?: () => void; hideInput?: boolean }>(function SettlementUploadPanel({ onImported, hideInput = false }, ref) {
   const [items, setItems] = useState<Item[]>([]);
+  const uploaders = useRef<Map<number, FileUploader>>(new Map());
   const update = (index: number, patch: Partial<Item>) => setItems(list => list.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
   async function choose(files: FileList | File[] | null) {
@@ -33,9 +29,17 @@ export const SettlementUploadPanel = forwardRef<SettlementUploadHandle, { onImpo
     const start = items.length;
     setItems(list => [...list, ...picked.map(file => ({ file, state: 'previewing' as const }))]);
     await Promise.all(picked.map(async (file, offset) => {
-      if (file.size > MAX_BYTES) return update(start + offset, { state: 'failed', preview: { ok: false, error: 'The file is larger than 25 MB' } });
-      const preview = await post(file, `mode=preview&fileName=${encodeURIComponent(file.name)}`);
-      update(start + offset, { state: preview.ok ? 'ready' : 'failed', preview });
+      const index = start + offset;
+      if (file.size > MAX_UPLOAD_FILE_BYTES) {
+        return update(index, { state: 'failed', preview: { ok: false, error: fileTooLargeMessage() } });
+      }
+      const uploader = createFileUploader(file, ENDPOINT);
+      uploaders.current.set(index, uploader);
+      const response = await uploader.post({ mode: 'preview', fileName: file.name });
+      let preview: Preview;
+      try { preview = (await response.json()) as Preview; } catch { preview = { ok: false, error: `Upload failed (${response.status})` }; }
+      if (!response.ok && !preview.error) preview = { ...preview, ok: false, error: preview.error || `Upload failed (${response.status})` };
+      update(index, { state: preview.ok ? 'ready' : 'failed', preview });
     }));
   }
 
@@ -43,9 +47,15 @@ export const SettlementUploadPanel = forwardRef<SettlementUploadHandle, { onImpo
     const item = items[index];
     if (!item.preview?.detectedKind) return;
     update(index, { state: 'importing' });
-    const result = await post(item.file, `mode=commit&fileName=${encodeURIComponent(item.file.name)}&expect=${item.preview.detectedKind}`);
+    const uploader = uploaders.current.get(index) || createFileUploader(item.file, ENDPOINT);
+    const response = await uploader.post({ mode: 'commit', fileName: item.file.name, expect: item.preview.detectedKind });
+    let result: Preview;
+    try { result = (await response.json()) as Preview; } catch { result = { ok: false, error: `Upload failed (${response.status})` }; }
     update(index, { state: result.ok ? 'done' : 'failed', preview: { ...item.preview, ...result } });
-    if (result.ok) onImported?.();
+    if (result.ok) {
+      uploaders.current.delete(index);
+      onImported?.();
+    }
   }
 
   useImperativeHandle(ref, () => ({ choose }));
@@ -56,7 +66,7 @@ export const SettlementUploadPanel = forwardRef<SettlementUploadHandle, { onImpo
       {!hideInput && (
         <SectionHeader
           title="Upload settlement data"
-          description="CRM deposit and withdrawal reports (.xlsx), MT5 Deposit and Withdrawal Report (.csv), and the Dealing FTD list (.xlsx). Re-uploading an overlapping export is safe: rows are matched by Reference / Deal / Login."
+          description="CRM deposit and withdrawal reports (.xlsx), MT5 Deposit and Withdrawal Report (.csv), and the Dealing FTD list (.xlsx), up to 500 MB each. Larger files upload in parts automatically. Re-uploading an overlapping export is safe: rows are matched by Reference / Deal / Login."
           action={<input aria-label="Choose settlement files" type="file" multiple accept=".xlsx,.xls,.csv" onChange={event => { void choose(event.target.files); event.target.value = ''; }} />}
         />
       )}

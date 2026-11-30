@@ -5,8 +5,10 @@
  * and are unit-tested without the DOM.
  */
 
-/** Matches server MAX_UPLOAD_BYTES in service.ts (kept local so this module stays client-safe). */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+import { MAX_UPLOAD_FILE_BYTES } from '@/lib/chunked-upload/limits';
+
+/** Complete-file cap for the Onboarding upload queue (chunked on the wire when over 25 MB). */
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_FILE_BYTES;
 export const MAX_MULTI_UPLOAD_FILES = 10;
 
 export type IncomingFileLike = {

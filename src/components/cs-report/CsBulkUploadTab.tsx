@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, DataTableFrame, Panel, SectionHeader, Select, StatusBadge } from '@/components/ui/dashboard';
 import type { UploadPreview } from '@/lib/cs-report/service';
 import type { CommitResult, UploadHistoryRow } from '@/lib/cs-report/store';
+import { createFileUploader, fileTooLargeMessage, MAX_UPLOAD_FILE_BYTES, type FileUploader } from '@/lib/chunked-upload/client';
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) + ' WIB';
 
@@ -15,6 +16,7 @@ function defaultChoice(target: UploadPreview['names'][number]['target']): string
 
 export function CsBulkUploadTab() {
   const [file, setFile] = useState<File | null>(null);
+  const [uploader, setUploader] = useState<FileUploader | null>(null);
   const [preview, setPreview] = useState<UploadPreview | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'' | 'preview' | 'commit'>('');
@@ -32,12 +34,28 @@ export function CsBulkUploadTab() {
     return () => { cancelled = true; };
   }, []);
 
+  const pickFile = (next: File | null) => {
+    void uploader?.abort();
+    setUploader(null);
+    setFile(next);
+    setPreview(null);
+    setResult(null);
+    setError('');
+    if (!next) return;
+    if (next.size > MAX_UPLOAD_FILE_BYTES) {
+      setFile(null);
+      setError(fileTooLargeMessage());
+      return;
+    }
+    setUploader(createFileUploader(next, '/api/cs-report/upload'));
+  };
+
   const send = async (mode: 'preview' | 'commit') => {
-    if (!file) return;
+    if (!file || !uploader) return;
     setBusy(mode); setError('');
-    const params = new URLSearchParams({ mode, fileName: file.name });
-    if (mode === 'commit') params.set('mapping', JSON.stringify(mapping));
-    const response = await fetch(`/api/cs-report/upload?${params}`, { method: 'POST', body: file });
+    const query: Record<string, string> = { mode, fileName: file.name };
+    if (mode === 'commit') query.mapping = JSON.stringify(mapping);
+    const response = await uploader.post(query);
     const body = await response.json().catch(() => ({})) as { error?: string; preview?: UploadPreview; result?: CommitResult };
     setBusy('');
     if (!response.ok) { setError(body.error || `Upload failed (${response.status}).`); return; }
@@ -45,15 +63,17 @@ export function CsBulkUploadTab() {
       setPreview(body.preview); setResult(null);
       setMapping(Object.fromEntries(body.preview.names.map(n => [n.excelName, defaultChoice(n.target)])));
     }
-    if (mode === 'commit' && body.result) { setResult(body.result); setPreview(null); setFile(null); await loadHistory(); }
+    if (mode === 'commit' && body.result) {
+      setResult(body.result); setPreview(null); setFile(null); setUploader(null); await loadHistory();
+    }
   };
 
   return <div className="flex flex-col gap-6">
     <Panel>
-      <SectionHeader title="Upload the CS workbook" description="The current Excel format: one sheet per month with weekly Weekly Work List blocks, Notes, and Report Complaint. Total rows and summary rows are ignored and recomputed. Rows already stored (same agent and date, same complaint, same week and channel) are skipped, so uploading the same file twice adds nothing." />
+      <SectionHeader title="Upload the CS workbook" description="The current Excel format: one sheet per month with weekly Weekly Work List blocks, Notes, and Report Complaint (.xlsx, up to 500 MB). Larger files upload in parts automatically. Total rows and summary rows are ignored and recomputed. Rows already stored (same agent and date, same complaint, same week and channel) are skipped, so uploading the same file twice adds nothing." />
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="CS workbook"
-          onChange={e => { setFile(e.target.files?.[0] ?? null); setPreview(null); setResult(null); setError(''); }}
+          onChange={e => { pickFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
           className="text-sm text-[var(--mos-text-secondary)] file:mr-3 file:rounded-[var(--mos-radius-control)] file:border file:border-[var(--mos-border)] file:bg-[var(--mos-raised)] file:px-3 file:py-1.5 file:text-sm file:text-[var(--mos-text-secondary)]" />
         <Button variant="primary" onClick={() => send('preview')} disabled={!file || busy !== ''}>{busy === 'preview' ? 'Reading…' : 'Preview'}</Button>
       </div>

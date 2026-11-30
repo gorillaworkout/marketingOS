@@ -59,6 +59,7 @@ export async function loadOnboardingReport(period: ResolvedPeriod, granularity: 
   });
 }
 
+/** Max bytes for one HTTP request body (single-shot upload or one chunk). Complete files up to 500 MB use chunked upload. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 export async function readUploadBody(request: NextRequest): Promise<Buffer | NextResponse> {
