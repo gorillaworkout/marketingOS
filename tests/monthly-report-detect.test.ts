@@ -87,8 +87,9 @@ test('detect: empty and unreadable files', () => {
 test('detect: the auto route imports onboarding only, rejects FTD files with the manual-entry message, checks the previewed type on commit', async () => {
   const { readFile } = await import('node:fs/promises');
   const route = await readFile('src/app/api/monthly-report/uploads/auto/route.ts', 'utf8');
-  assert.match(route, /detectUploadKind\(body\)/);
-  assert.match(route, /handleOnboardingUpload\(user, body, params, extra\)/);
+  assert.match(route, /detectUploadKind\(buffer\)/);
+  assert.match(route, /handleOnboardingUpload\(user, buffer, params, extra\)/);
+  assert.match(route, /resolveUploadBuffer|maybeHandleChunkAction/);
   assert.doesNotMatch(route, /handleFtdUpload/);
   assert.match(route, /autoUploadAction\(detected\) === 'ftd-manual'/);
   assert.match(route, /FTD_IS_MANUAL_MESSAGE/);

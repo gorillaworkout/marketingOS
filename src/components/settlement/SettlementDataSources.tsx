@@ -137,7 +137,7 @@ export function SettlementDataSources({ initial = null }: { initial?: History | 
         <p className="mt-1 text-xs text-[var(--mos-text-muted)]">CRM deposit / withdrawal (.xlsx), MT5 Deposit & Withdrawal (.csv), Dealing FTD (.xlsx), MT5 Deals History (UTF-16 .csv). The type is detected from the content.</p>
         <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void take(event.dataTransfer.files); }} className="mt-4 w-full cursor-pointer rounded-[var(--mos-radius-panel)] border border-dashed border-[var(--mos-border-strong)] bg-[var(--mos-surface)] px-6 py-8 text-sm text-[var(--mos-text-muted)] transition duration-150 hover:border-[#2EB5C4]/70 hover:bg-white/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mos-accent-ring)] active:bg-white/[0.05] disabled:cursor-not-allowed">
           Drop files here or <span className="text-[#2EB5C4]">browse</span>
-          <span className="mt-1 block text-xs">Up to 10 files. Deals History uploads in parts automatically. Re-uploading the same export is safe.</span>
+          <span className="mt-1 block text-xs">Up to 10 files, 500 MB each (except Deals History, which already uploads in parts). Re-uploading the same export is safe.</span>
         </button>
         <input ref={inputRef} aria-label="Choose settlement files" className="sr-only" type="file" multiple onChange={event => { void take(event.target.files); event.target.value = ''; }} />
         {status && <p className="mt-3 text-xs text-[var(--mos-text-muted)]">{status}</p>}

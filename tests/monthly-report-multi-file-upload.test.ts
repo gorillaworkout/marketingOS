@@ -28,7 +28,7 @@ test('selectUploadFiles appends and skips exact duplicates', () => {
 test(`selectUploadFiles rejects files over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB`, () => {
   const result = selectUploadFiles([], [f('huge.xlsx', MAX_UPLOAD_BYTES + 1), f('ok.xlsx', 100)]);
   assert.deepEqual(result.accepted.map(x => x.name), ['ok.xlsx']);
-  assert.deepEqual(result.rejected[0], { name: 'huge.xlsx', reason: 'Larger than 25 MB' });
+  assert.deepEqual(result.rejected[0], { name: 'huge.xlsx', reason: 'Larger than 500 MB' });
 });
 
 test(`selectUploadFiles caps the queue at ${MAX_MULTI_UPLOAD_FILES} files`, () => {
