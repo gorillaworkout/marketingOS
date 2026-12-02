@@ -10,6 +10,7 @@ import { FunnelChart, TrendChart } from '@/components/monthly-report/charts';
 import { useMonthlyReportPermissions } from '@/components/monthly-report/MonthlyReportContext';
 import { DataThrough, MissingDataNotice } from '@/components/monthly-report/DataCoverage';
 import { InfoTip, ReportTabs } from '@/components/monthly-report/ReportTabs';
+import { DailyOnboardingPdfButton } from '@/components/monthly-report/DailyOnboardingPdfButton';
 import { COHORT_UNAVAILABLE_NOTE, TOTAL_REAL_ACCOUNT_LABEL } from '@/lib/monthly-report/definitions';
 import type { BucketCoverage, BucketValues, OnboardingReport } from '@/lib/monthly-report/metrics';
 import {
@@ -107,12 +108,17 @@ export default function MonthlyReportOnboardingPage() {
         eyebrow="Reports"
         title="Onboarding Reports"
         description="Client onboarding from the CRM export: registrations, KYC, real account activations and first-time deposits. Days are counted in WIB (UTC+7)."
-        actions={report && data?.hasAnyData ? (
+        actions={(
           <div className="flex items-center gap-2">
-            <a href={`/api/monthly-report/export?${query}&format=docx`}><Button>Export Word</Button></a>
-            <a href={`/api/monthly-report/export?${query}`}><Button variant="primary">Export .xlsx</Button></a>
+            <DailyOnboardingPdfButton defaultDate={input.preset === 'day' ? input.anchor : undefined} key={input.preset === 'day' ? input.anchor : 'any'} />
+            {report && data?.hasAnyData && (
+              <>
+                <a href={`/api/monthly-report/export?${query}&format=docx`}><Button>Export Word</Button></a>
+                <a href={`/api/monthly-report/export?${query}`}><Button variant="primary">Export .xlsx</Button></a>
+              </>
+            )}
           </div>
-        ) : undefined}
+        )}
       />
       <ReportTabs />
 

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button, PageHeader, PageStack } from '@/components/ui/dashboard';
+import { SettlementDailyPdfButton } from './SettlementDailyPdfButton';
 import { SettlementDashboard } from './SettlementDashboard';
 import { SettlementNav } from './SettlementNav';
 import { defaultReconDate, todayWib } from './report/labels';
@@ -23,6 +24,7 @@ export function SettlementWorkspace() {
         description="CRM against MT5 reconciliation, processing time, withdrawals, margin in–out, commission and swap. Days run 12:00–12:00 WIB."
         actions={(
           <>
+            <SettlementDailyPdfButton defaultDate={preset === 'day' ? anchor : undefined} key={preset === 'day' ? anchor : 'any'} />
             <Button size="sm" className="cursor-pointer transition duration-150 hover:border-[var(--mos-border-strong)] hover:text-[var(--mos-text)] active:bg-white/[0.06]" onClick={() => window.open(`/dashboard/settlement-report/print?preset=${preset}&anchor=${anchor}`, '_blank', 'noopener')}>Export PDF</Button>
             <a className="inline-flex h-8 cursor-pointer items-center rounded-[var(--mos-radius-control)] border border-[var(--mos-border)] bg-[var(--mos-panel)] px-3 text-xs font-medium text-[var(--mos-text)] transition duration-150 hover:border-[var(--mos-border-strong)] hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mos-accent-ring)]" href={`/api/settlement-report/export?${htmlQuery}`}>Export HTML</a>
             <a className="inline-flex h-8 cursor-pointer items-center rounded-[var(--mos-radius-control)] border border-[var(--mos-border)] bg-[var(--mos-panel)] px-3 text-xs font-medium text-[var(--mos-text)] transition duration-150 hover:border-[var(--mos-border-strong)] hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mos-accent-ring)]" href={`/api/settlement-report/export?${docxQuery}`}>Export Word</a>
