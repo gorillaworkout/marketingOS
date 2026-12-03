@@ -34,10 +34,17 @@ export async function ingestDealsBytes(chunks: AsyncIterable<Uint8Array>, sink: 
       }
       if (!header) {
         header = parseDealsHeader(record);
+        // No title line (newer MT5 export): open untitled; the server takes the range from the deals.
+        if (header && !opened) {
+          await sink.open('');
+          opened = true;
+        }
         continue;
       }
       const foot = parseDealsFooter(header, record);
       if (foot) { footer = foot; sawFooter = true; continue; }
+      const more = sawFooter ? parseDealsFooter(header, record, { continuation: true }) : null;
+      if (more) { footer = { commission: footer.commission + more.commission, swap: footer.swap + more.swap }; continue; }
       const deal = parseDealsRow(header, record);
       if (!deal) continue;
       batch.push(deal);

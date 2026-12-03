@@ -167,9 +167,14 @@ export function validateDeal(deal: ParsedDeal): string | null {
   return null;
 }
 
-export function parseDealsFooter(header: DealsHeader, line: string): { commission: number; swap: number } | null {
+/**
+ * The "Total" footer line. With `continuation`, a further footer line of a multi-currency
+ * report (first cell blank, one line per currency after the Total line).
+ */
+export function parseDealsFooter(header: DealsHeader, line: string, options: { continuation?: boolean } = {}): { commission: number; swap: number } | null {
   const cells = splitTsvFields(line);
-  if (cells[0]?.trim().toLowerCase() !== 'total') return null;
+  const first = cells[0]?.trim().toLowerCase();
+  if (options.continuation ? first !== '' || !cells[header.index.currency]?.trim() : first !== 'total') return null;
   const commission = num(cells[header.index.commission] ?? '');
   const swap = num(cells[header.index.swap] ?? '');
   if (commission === null || swap === null) return null;

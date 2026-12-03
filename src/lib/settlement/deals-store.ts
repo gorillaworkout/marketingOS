@@ -57,6 +57,13 @@ export function stagingTotalsSql(sessionId: string): string {
 FROM ${stagingPartitionName(sessionId)}`;
 }
 
+/** Range for a Deals History export without a title line: first to last deal date, all logins. */
+export function untitledRange(dates: string[]): { filter: string; from: string; to: string; star: boolean } | null {
+  if (!dates.length) return null;
+  const sorted = [...dates].sort();
+  return { filter: '*', from: sorted[0], to: sorted[sorted.length - 1], star: true };
+}
+
 export function stagingDatesSql(sessionId: string): string {
   const name = stagingPartitionName(sessionId);
   return `SELECT to_char(day, 'YYYY-MM-DD') AS server_date FROM (
@@ -162,13 +169,18 @@ export async function commitOwnedSession(
     if (!session) throw new Error('Session not found');
     if (session.owner_id !== actorId) throw new Error('You cannot change another user\'s upload session');
     if (session.status !== 'open') throw new Error('Session is not open');
-    const title = session.range_from && session.range_to && session.title_filter
+    let title = session.range_from && session.range_to && session.title_filter
       ? { filter: session.title_filter, from: session.range_from, to: session.range_to, star: session.title_filter === '*' }
       : null;
     const persistedFooter = { commission: Number(session.footer_commission), swap: Number(session.footer_swap) };
     await tx.execute(LOCK_WRITER_SQL);
     const totals = await tx.queryOne<{ n: number; commission: string; swap: string }>(stagingTotalsSql(sessionId));
     const stagedCount = Number(totals?.n ?? 0);
+    if (!title && !session.title_filter) {
+      // Untitled export (newer MT5): the all-logins report, covering its first to last deal date.
+      title = untitledRange((await tx.queryAll<{ server_date: string }>(`SELECT DISTINCT to_char(server_time::date, 'YYYY-MM-DD') AS server_date FROM ${stagingPartitionName(sessionId)}`)).map(row => row.server_date));
+      if (title) await tx.execute('UPDATE settlement_dh_sessions SET title_filter = ?, range_from = ?::date, range_to = ?::date WHERE id = ?', [title.filter, title.from, title.to, sessionId]);
+    }
     const outside = title
       ? await tx.queryOne(`SELECT 1 AS hit FROM ${stagingPartitionName(sessionId)} WHERE server_time::date < ?::date OR server_time::date > ?::date LIMIT 1`, [title.from, title.to])
       : undefined;

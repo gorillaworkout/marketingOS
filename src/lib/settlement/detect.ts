@@ -4,6 +4,14 @@ import { CRM_SHEET } from './crm-parse';
 import { findFtdHeader } from './ftd-parse';
 import { decodeText, isZipOrXlsx } from './text-read';
 
+const MT5_DW_HEADER = ['deal', 'login', 'name', 'time', 'comment', 'amount', 'currency'];
+
+/** Exactly the MT5 Deposit and Withdrawal columns (Deals History has more, e.g. Entry / Volume). */
+export function isMt5DwHeader(line: string): boolean {
+  const cells = line.split(/[\t;]/).map(cell => cell.trim().toLowerCase()).filter(Boolean);
+  return cells.length === MT5_DW_HEADER.length && MT5_DW_HEADER.every((name, index) => cells[index] === name);
+}
+
 export type SettlementUploadKind = 'settlement_crm_deposit' | 'settlement_crm_withdrawal' | 'settlement_mt5_dw' | 'settlement_ftd';
 export const SETTLEMENT_UPLOAD_KINDS: readonly SettlementUploadKind[] = ['settlement_crm_deposit', 'settlement_crm_withdrawal', 'settlement_mt5_dw', 'settlement_ftd'];
 
@@ -28,7 +36,10 @@ export function detectSettlementKind(buffer: Buffer | Uint8Array): SettlementUpl
     if (findFtdHeader(first)) return 'settlement_ftd';
     return null;
   }
-  const head = decodeText(Buffer.from(buffer).subarray(0, 4096)).split(/\r?\n/).slice(0, 3).join('\n');
+  const lines = decodeText(Buffer.from(buffer).subarray(0, 4096)).split(/\r?\n/).slice(0, 3);
+  const head = lines.join('\n');
   if (/Deposit and Withdrawal Report/i.test(head) && /(^|[\t;])Deal([\t;]|$)/m.test(head)) return 'settlement_mt5_dw';
+  // Newer MT5 exports drop the title line and start at the column header.
+  if (lines.some(isMt5DwHeader)) return 'settlement_mt5_dw';
   return null;
 }

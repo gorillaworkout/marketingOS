@@ -21,8 +21,9 @@ export async function POST(request: NextRequest) {
   if (body.length > MAX_CHUNK_BYTES) return NextResponse.json({ error: 'The chunk is larger than 25 MB' }, { status: 413 });
   const payload = JSON.parse(body.toString('utf8')) as { action?: string; fileName?: string; title?: string; footerCommission?: number; footerSwap?: number; sessionId?: string; seq?: number; hash?: string; deals?: ParsedDeal[]; dealCount?: number; eofConfirmed?: boolean };
   if (payload.action === 'open') {
-    const title = parseDealsTitle(payload.title ?? '');
-    if (!title) return NextResponse.json({ error: 'The file title was not parsed' }, { status: 400 });
+    // An empty title is a newer MT5 export without the title line; commit takes the range from the deals.
+    const title = payload.title ? parseDealsTitle(payload.title) : null;
+    if (payload.title && !title) return NextResponse.json({ error: 'The file title was not parsed' }, { status: 400 });
     const id = uuidv4();
     await openOwnedSession({
       id, ownerId: user.id, fileName: (payload.fileName || 'deals-history').slice(0, 200),

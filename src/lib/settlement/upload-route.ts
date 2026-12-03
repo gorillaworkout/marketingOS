@@ -1,3 +1,4 @@
+import { parseDealsHeader } from './deals-parse';
 import { decodeText, isZipOrXlsx } from './text-read';
 
 export type SettlementFileRoute = 'deals_history' | 'standard';
@@ -17,5 +18,7 @@ export function routeSettlementFile(firstBytes: Uint8Array, name: string): Settl
   const text = decodeText(firstBytes);
   if (DEPOSIT_WITHDRAWAL_TITLE.test(text)) return 'standard';
   if (DEALS_HISTORY_TITLE.test(text)) return 'deals_history';
+  // Newer MT5 exports have no title line: the Deals History column header decides.
+  if (text.split(/\r?\n/).slice(0, 3).some(line => parseDealsHeader(line) !== null)) return 'deals_history';
   return 'standard';
 }
