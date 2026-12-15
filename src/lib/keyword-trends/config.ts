@@ -1,11 +1,12 @@
 /**
- * Keyword Trends: fixed Keyword Planner configuration (approved 2026-11-24).
+ * Keyword Trends: fixed Keyword Planner configuration (approved 2026-11-24; brand seed added 2026-12-15).
  * Not editable in the UI. Port of Bayu's standalone tool (collector.py).
  */
 import type { GenerateKeywordIdeasRequest } from '@/lib/google-ads/client';
 
 export const KEYWORD_TRENDS_CONFIG = {
-  seedKeywords: ['forex'] as readonly string[],
+  // 'dupoin' is needed explicitly: neither the forex seed nor the dupoin.com site seed returns the brand keyword.
+  seedKeywords: ['forex', 'dupoin'] as readonly string[],
   pageUrl: 'https://dupoin.com/',
   marketCode: 'ID',
   marketName: 'Indonesia',

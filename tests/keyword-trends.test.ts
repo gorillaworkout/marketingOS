@@ -22,7 +22,7 @@ function idea(keyword: string, avg: number, months: Array<[number, number, numbe
 }
 
 test('config: fixed Dupoin settings, request specs mirror _request_specs, REST body', () => {
-  assert.deepEqual([...KEYWORD_TRENDS_CONFIG.seedKeywords], ['forex']);
+  assert.deepEqual([...KEYWORD_TRENDS_CONFIG.seedKeywords], ['forex', 'dupoin']);
   assert.equal(KEYWORD_TRENDS_CONFIG.pageUrl, 'https://dupoin.com/');
   assert.deepEqual([...KEYWORD_TRENDS_CONFIG.geoIds], ['2360']);
   assert.equal(KEYWORD_TRENDS_CONFIG.languageId, '1025');

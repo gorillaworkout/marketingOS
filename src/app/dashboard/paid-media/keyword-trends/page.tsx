@@ -108,7 +108,7 @@ export default function KeywordTrendsPage() {
 
     <Panel padding="compact">
       <ul className="list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--mos-text-muted)]">
-        <li>Keyword ideas come from the seed keyword <strong>{data?.config.seedKeywords.join(', ')}</strong> and the site <strong>{data?.config.pageUrl}</strong>, for {data?.config.marketName} in {data?.config.languageName} on Google Search (up to {data?.config.maxIdeas} keywords). These settings are fixed.</li>
+        <li>Keyword ideas come from the seed keywords <strong>{data?.config.seedKeywords.join(', ')}</strong> and the site <strong>{data?.config.pageUrl}</strong>, for {data?.config.marketName} in {data?.config.languageName} on Google Search (up to {data?.config.maxIdeas} keywords). These settings are fixed.</li>
         <li>Data is fetched automatically on the 3rd of every month at 06:00 WIB, and whenever you press Fetch now. Google updates Keyword Planner volumes once a month, and the latest month is usually the previous calendar month. Each fetch is kept as a snapshot; this page shows the latest one.</li>
         <li>MoM compares the last month with the month before. Trend: RISING, FALLING, STABLE, or NEW (0 searches the month before). CPC low/high is Google&apos;s top-of-page bid range in {currency}. Click a keyword to see its 12-month volume.</li>
       </ul>
@@ -140,7 +140,7 @@ export default function KeywordTrendsPage() {
     {snapshot && <>
       <Toolbar>
         <FilterGroup>
-          <TextInput placeholder="Filter keywords…" aria-label="Filter keywords" value={text} onChange={event => setText(event.target.value)} className="h-9 w-56" />
+          <TextInput placeholder="Filter saved keywords…" aria-label="Filter keywords" value={text} onChange={event => setText(event.target.value)} className="h-9 w-56" />
           <Select aria-label="Trend" value={trend} onChange={event => setTrend(event.target.value as TrendDirection | 'all')} className="w-auto">
             <option value="all">All trends</option>
             {(['RISING', 'FALLING', 'STABLE', 'NEW'] as const).map(value => <option key={value} value={value}>{value}</option>)}
@@ -179,7 +179,7 @@ export default function KeywordTrendsPage() {
                 <td className="whitespace-nowrap p-3 text-right tabular-nums">{money(row.lowTopOfPageBid, currency)}</td>
                 <td className="whitespace-nowrap p-3 text-right tabular-nums">{money(row.highTopOfPageBid, currency)}</td>
               </tr>)}
-              {!rows.length && <tr><td colSpan={COLUMNS.length} className="p-8 text-center text-[var(--mos-text-faint)]">No keywords match these filters.</td></tr>}
+              {!rows.length && <tr><td colSpan={COLUMNS.length} className="p-8 text-center text-[var(--mos-text-faint)]">No saved keywords match these filters. This box only filters the latest snapshot; it does not search Google.</td></tr>}
             </tbody>
           </table>
         </div>

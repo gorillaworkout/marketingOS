@@ -9,7 +9,7 @@ Google Ads Keyword Planner monthly trends in MarketingOS, at
 - Calls `KeywordPlanIdeaService.GenerateKeywordIdeas` (REST, API v23) with the
   same `GOOGLE_ADS_*` credentials as the Google Ads sync. Read-only planning
   call, free, no treg or other paid gateway.
-- Fixed config: seed keyword `forex` + site `https://dupoin.com/`, Indonesia
+- Fixed config: seed keywords `forex` and `dupoin` + site `https://dupoin.com/`, Indonesia
   (geo 2360), Indonesian (language 1025), Google Search, up to 1000 ideas,
   adult keywords excluded. One keyword-seed request and one site-seed request;
   results merged and de-duplicated by keyword.

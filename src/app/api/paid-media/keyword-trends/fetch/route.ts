@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 /**
- * "Fetch now": one Keyword Planner pull (forex + dupoin.com, Indonesia) stored
+ * "Fetch now": one Keyword Planner pull (forex, dupoin + dupoin.com, Indonesia) stored
  * as a new snapshot. Read-only on Google Ads and free. Runs after the
  * response; the page polls GET /api/paid-media/keyword-trends for status.
  */
