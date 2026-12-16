@@ -4,7 +4,7 @@
  *
  * Definitions were checked against the team's "SLA Report Settlement Dec 2026" sheets:
  *  - hits: every CRM request (any status) by request time; shifts change at 06:00, 15:00, 23:00 WIB
- *  - deposit time: average request → completion of successful deposits completed in the report day
+ *  - deposit time: average request → completion of successful deposits requested in the report day
  *  - withdrawal time: same, only requests completed on the day they were made (the overnight queue is left out)
  *  - refunds, errors and every bank figure come from the bank side and are entered by the team
  *  - closing = opening + total deposit − total withdrawal − adjustment / bank charges
@@ -95,13 +95,14 @@ export function buildSettlementDaily(date: string, deposits: CrmTransaction[], w
     for (const tx of rows) {
       const requested = shiftOf(tx.requestedAt, window);
       if (requested) out.hits[requested] += 1;
-      const completed = tx.status === 'Successful' ? shiftOf(tx.completedAt, window) : null;
-      if (!completed || !tx.completedAt) continue;
-      if (tx.amountUsd !== null && tx.rate !== null) {
+      if (tx.status !== 'Successful' || !tx.completedAt) continue;
+      const completed = shiftOf(tx.completedAt, window);
+      if (completed && tx.amountUsd !== null && tx.rate !== null) {
         if (tx.rate === 1) out.usd[completed] += tx.amountUsd;
         else out.idr[completed] += tx.amountUsd * tx.rate;
       }
-      if (sameDayOnly && wibDay(tx.requestedAt) !== wibDay(tx.completedAt)) continue;
+      // Timed by request, so deposits left over from the weekend do not slow down Monday.
+      if (!requested || (sameDayOnly && wibDay(tx.requestedAt) !== wibDay(tx.completedAt))) continue;
       const elapsed = (Date.parse(tx.completedAt) - Date.parse(tx.requestedAt)) / 1000;
       if (Number.isFinite(elapsed) && elapsed >= 0) { seconds += elapsed; timed += 1; }
     }

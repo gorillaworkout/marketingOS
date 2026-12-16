@@ -64,6 +64,6 @@ export async function renderSettlementDailyPdf(data: SettlementDailyData, manual
   if (manual.notes) { pdf.h2('Notes'); pdf.paragraph(manual.notes); }
 
   pdf.signatures([`PREPARED BY${manual.preparedBy ? `: ${manual.preparedBy}` : ' :'}`, `APPROVED BY${manual.approvedBy ? `: ${manual.approvedBy}` : ' :'}`]);
-  pdf.note('Hits: every CRM request (any status) by request time in WIB, Shift 1 06:00–15:00, Shift 2 15:00–23:00, Shift 3 23:00–06:00. Deposit time: successful deposits completed in the report day. Withdrawal time: successful withdrawals completed on the day they were requested. Refunds, errors and bank figures are entered by the team.');
+  pdf.note('Hits: every CRM request (any status) by request time in WIB, Shift 1 06:00–15:00, Shift 2 15:00–23:00, Shift 3 23:00–06:00. Deposit time: successful deposits requested in the report day. Withdrawal time: successful withdrawals completed on the day they were requested. Refunds, errors and bank figures are entered by the team.');
   return pdf.finish();
 }

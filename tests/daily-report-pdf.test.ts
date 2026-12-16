@@ -94,6 +94,13 @@ const withdrawals = [
   tx('withdrawal', '2026-12-01T03:00:00.000Z', '2026-12-01T03:10:00.000Z', 10),
 ];
 
+test('deposits left over from an earlier day do not count in the average time', () => {
+  const leftover = tx('deposit', '2026-11-29T10:00:00.000Z', '2026-12-01T01:00:00.000Z', 10);
+  const data = buildSettlementDaily('2026-12-01', [...deposits, leftover], withdrawals);
+  assert.equal(data.avgSeconds.deposit, 240);
+  assert.equal(data.deposit.idr.s1, 1_100_000);
+});
+
 test('settlement hits count every request by request time; times skip the overnight queue', () => {
   const data = buildSettlementDaily('2026-12-01', deposits, withdrawals);
   assert.deepEqual(data.deposit.hits, { s1: 1, s2: 2, s3: 1 });
