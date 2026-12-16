@@ -27,7 +27,7 @@ export function SettlementDailyPdfButton({ defaultDate }: { defaultDate?: string
       href={DATE_RE.test(date) ? '/api/settlement-report/daily-pdf' : null}
       body={{ date, ...fields }}
     >
-      <p className="text-[11px] leading-4 text-[var(--mos-text-faint)]">Hits, amounts and processing time come from the uploaded CRM and MT5 files (06:00 to 06:00 WIB). Fill in what the uploads don&apos;t have; blank fields print as 0 or &quot;Not entered&quot;.</p>
+      <p className="text-[11px] leading-4 text-[var(--mos-text-faint)]">Hits, amounts and processing time come from the uploaded CRM and MT5 files (06:00 to 06:00 WIB). Fields left blank use the figures saved in the Daily report tab, which also has bank totals and refunds.</p>
       <div className="grid grid-cols-2 gap-3">
         <PdfField label="Report date"><TextInput type="date" value={date} onChange={e => setDate(e.target.value)} /></PdfField>
         <PdfField label="Opening bank balance (IDR)">{numeric('opening', 'Not entered')}</PdfField>

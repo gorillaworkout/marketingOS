@@ -6,6 +6,7 @@ import { DUPOIN } from '@/components/monthly-report/brand';
 
 const TABS = [
   { href: '/dashboard/settlement-report', label: 'Report' },
+  { href: '/dashboard/settlement-report/daily', label: 'Daily report' },
   { href: '/dashboard/settlement-report/data', label: 'Data sources' },
 ];
 

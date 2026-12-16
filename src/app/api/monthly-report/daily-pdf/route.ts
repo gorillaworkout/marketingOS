@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { dailyOnboardingPdfFileName, isIsoDate, loadDailyOnboardingPdfInput, renderDailyOnboardingPdf, sameDayPreviousMonth } from '@/lib/monthly-report/daily-pdf';
+import { dailyOnboardingPdfFileName, renderDailyOnboardingPdf } from '@/lib/monthly-report/daily-pdf';
+import { isIsoDate, sameDayPreviousMonth } from '@/lib/monthly-report/daily-sheet';
+import { loadOnboardingDaily } from '@/lib/monthly-report/daily-store';
 import { requireMonthlyReport, todayWib } from '@/lib/monthly-report/service';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +14,7 @@ export async function GET(request: NextRequest) {
   const date = params.get('date') || todayWib();
   const compare = params.get('compare') || (isIsoDate(date) ? sameDayPreviousMonth(date) : '');
   if (!isIsoDate(date) || !isIsoDate(compare)) return NextResponse.json({ error: 'date and compare must be YYYY-MM-DD' }, { status: 400 });
-  const pdf = await renderDailyOnboardingPdf(await loadDailyOnboardingPdfInput(date, compare));
+  const pdf = await renderDailyOnboardingPdf(await loadOnboardingDaily(date, compare));
   return new NextResponse(new Uint8Array(pdf), {
     headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${dailyOnboardingPdfFileName(date)}"`, 'Cache-Control': 'no-store' },
   });

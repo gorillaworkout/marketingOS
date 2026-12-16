@@ -10,6 +10,7 @@ export function ReportTabs() {
   const { canUpload } = useMonthlyReportPermissions();
   const tabs = [
     { href: '/dashboard/monthly-report', label: 'Onboarding' },
+    { href: '/dashboard/monthly-report/daily', label: 'Daily report' },
     ...(canUpload ? [{ href: '/dashboard/monthly-report/uploads', label: 'Uploads' }] : []),
   ];
   return (
