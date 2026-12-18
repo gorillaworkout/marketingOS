@@ -48,6 +48,8 @@ export interface SettlementDailyData {
   withdrawal: { hits: PerShift; idr: PerShift; usd: PerShift };
   /** Average request → completion in seconds. */
   avgSeconds: { deposit: number | null; withdrawal: number | null };
+  /** How many transactions each average is over, so several days can be averaged together. */
+  timed: { deposit: number; withdrawal: number };
   /** False when no uploaded CRM file reaches this day: its zeros mean "No data". */
   hasCrm: { deposit: boolean; withdrawal: boolean };
   /** Last day covered by each CRM upload; that day itself may be incomplete. */
@@ -107,13 +109,13 @@ export function buildSettlementDaily(date: string, deposits: CrmTransaction[], w
       if (Number.isFinite(elapsed) && elapsed >= 0) { seconds += elapsed; timed += 1; }
     }
     for (const { key } of SHIFTS) { out.idr[key] = cents(out.idr[key]); out.usd[key] = cents(out.usd[key]); }
-    return { out, avg: timed ? seconds / timed : null };
+    return { out, avg: timed ? seconds / timed : null, timed };
   };
   const dep = side(deposits, false);
   const wd = side(withdrawals, true);
   const covered = (through: string | null, hits: PerShift) => sumShifts(hits) > 0 || (through !== null && date <= through);
   return {
-    date, window, deposit: dep.out, withdrawal: wd.out, avgSeconds: { deposit: dep.avg, withdrawal: wd.avg }, crmThrough,
+    date, window, deposit: dep.out, withdrawal: wd.out, avgSeconds: { deposit: dep.avg, withdrawal: wd.avg }, timed: { deposit: dep.timed, withdrawal: wd.timed }, crmThrough,
     hasCrm: { deposit: covered(crmThrough.deposit, dep.out.hits), withdrawal: covered(crmThrough.withdrawal, wd.out.hits) },
   };
 }

@@ -69,13 +69,19 @@ export async function loadOnboardingDaily(date: string, compareDate = sameDayPre
   return { current: current.get(date) as OnboardingDay, compare: compare.get(compareDate) as OnboardingDay };
 }
 
+/** Every day from `from` to `to`, each compared with the same day of the previous month. */
+export async function loadOnboardingRange(from: string, to: string): Promise<OnboardingDailyReport[]> {
+  if (from > to) return [];
+  const dates: string[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
+  const [current, compare] = await Promise.all([loadOnboardingDays(from, to), loadOnboardingDays(sameDayPreviousMonth(from), sameDayPreviousMonth(to))]);
+  return dates.map(date => ({ current: current.get(date) as OnboardingDay, compare: compare.get(sameDayPreviousMonth(date)) as OnboardingDay }));
+}
+
 /** Every day of `month` up to `through`, each compared with the same day of the previous month. */
 export async function loadOnboardingMonth(month: string, through: string): Promise<OnboardingDailyReport[]> {
   const first = `${month}-01`;
-  if (first > through) return [];
-  const dates: string[] = [];
-  for (let date = first; date.startsWith(month) && date <= through; date = addDays(date, 1)) dates.push(date);
-  const last = dates[dates.length - 1];
-  const [current, compare] = await Promise.all([loadOnboardingDays(first, last), loadOnboardingDays(sameDayPreviousMonth(first), sameDayPreviousMonth(last))]);
-  return dates.map(date => ({ current: current.get(date) as OnboardingDay, compare: compare.get(sameDayPreviousMonth(date)) as OnboardingDay }));
+  let last = first;
+  while (addDays(last, 1).startsWith(month) && addDays(last, 1) <= through) last = addDays(last, 1);
+  return first > through ? [] : loadOnboardingRange(first, last);
 }

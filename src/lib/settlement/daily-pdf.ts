@@ -4,6 +4,7 @@
  */
 import { createReportPdf } from '@/lib/report-pdf';
 import { addDays } from '@/lib/monthly-report/periods';
+import type { SettlementRecap, SettlementRecapRow } from './daily-recap';
 import { RECON_NOTE, SHIFTS, closingBalance, hms, sumShifts as sum, totalDeposit, totalWithdrawal, type PerShift, type SettlementDailyData, type SettlementDailyManual } from './daily';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -65,5 +66,54 @@ export async function renderSettlementDailyPdf(data: SettlementDailyData, manual
 
   pdf.signatures([`PREPARED BY${manual.preparedBy ? `: ${manual.preparedBy}` : ' :'}`, `APPROVED BY${manual.approvedBy ? `: ${manual.approvedBy}` : ' :'}`]);
   pdf.note('Hits: every CRM request (any status) by request time in WIB, Shift 1 06:00–15:00, Shift 2 15:00–23:00, Shift 3 23:00–06:00. Deposit time: successful deposits requested in the report day. Withdrawal time: successful withdrawals completed on the day they were requested. Refunds, errors and bank figures are entered by the team.');
+  return pdf.finish();
+}
+
+export function settlementRecapPdfFileName(fileKey: string): string {
+  return `SLA-Report-Settlement-${fileKey}.pdf`;
+}
+
+/** Weekly or monthly recap: one row per report day and a total, from settlementRecap(). */
+export async function renderSettlementRecapPdf(recap: SettlementRecap, title: { label: string; from: string; to: string; cutNote?: string }, generatedAt = new Date()): Promise<Buffer> {
+  const pdf = await createReportPdf({
+    title: 'Settlement · Performance Recap',
+    subtitle: `${title.label} · ${recap.rows.length} report day${recap.rows.length === 1 ? '' : 's'} (06:00–06:00 WIB)`,
+    generatedAt,
+  });
+  if (title.cutNote) pdf.note(title.cutNote);
+  if (!recap.rows.length) {
+    pdf.paragraph('No report days in this period yet.');
+    return pdf.finish();
+  }
+  const label = (row: SettlementRecapRow) => (row.date === 'Total' ? 'TOTAL' : shortDate(row.date));
+  const hits = (value: number | null) => (value === null ? 'No data' : count(value));
+  const time = (value: number | null) => hms(value);
+  const amount = (value: number | null, fromCrm: boolean) => (value === null ? 'No data' : `${money(value)}${fromCrm ? ' *' : ''}`);
+  const all = [...recap.rows, recap.total];
+  const last = all.length;
+
+  pdf.h2('Shift Performance and Time Processing');
+  pdf.table([
+    ['Date', 'DEPOSIT (HIT)', 'WITHDRAWAL (HIT)', 'REFUND (HIT)', 'ERROR', 'DEPOSIT TIME', 'WITHDRAWAL TIME'],
+    ...all.map(row => [label(row), hits(row.depositHits), hits(row.withdrawalHits), count(row.refunds), count(row.errors), time(row.depositSeconds), time(row.withdrawalSeconds)]),
+  ], [18, 14, 14, 12, 10, 16, 16], { align: ['left', 'right', 'right', 'right', 'right', 'right', 'right'], emphasis: [last], fontSize: 8 });
+  pdf.note('Total times are averages over every timed transaction in the period, not an average of the daily averages.');
+
+  pdf.h2('Financial Summary (IDR)');
+  pdf.table([
+    ['Date', 'OPENING', 'TOTAL DEPOSIT', 'TOTAL WITHDRAWAL', 'ADJ. / CHARGES', 'RECON. DIFF.', 'CLOSING'],
+    ...all.map((row, index) => [
+      label(row),
+      row.opening === null ? '–' : money(row.opening),
+      amount(row.deposit, index < recap.rows.length && row.depositFromCrm),
+      amount(row.withdrawal, index < recap.rows.length && row.withdrawalFromCrm),
+      money(row.adjustment), money(row.recon),
+      row.closing === null ? '–' : money(row.closing),
+    ]),
+  ], [12, 16, 16, 16, 13, 12, 16], { align: ['left', 'right', 'right', 'right', 'right', 'right', 'right'], emphasis: [last], fontSize: 7.5 });
+  if (recap.rows.some(row => row.depositFromCrm || row.withdrawalFromCrm)) pdf.note('* Bank mutation not entered for that day: the amount is the successful CRM total and leaves out other bank transfers.');
+  pdf.note('Total opening is the first day\'s opening balance and total closing is the last day\'s closing balance; "–" means the opening balance was not entered.');
+  pdf.note(`Reconciliation difference: ${RECON_NOTE}`);
+  pdf.note('Daily detail per shift is in the Excel export, one sheet per day.');
   return pdf.finish();
 }

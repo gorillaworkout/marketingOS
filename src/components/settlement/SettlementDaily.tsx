@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, DataTableFrame, FilterGroup, FormField, LoadingState, PageHeader, PageStack, Panel, SectionHeader, TextArea, TextInput, Toolbar } from '@/components/ui/dashboard';
 import { formatAmount, formatDateTimeWib, formatInteger } from '@/components/monthly-report/brand';
-import { PdfReportButton } from '@/components/report-pdf/PdfReportButton';
+import { ReportExportButton } from '@/components/report-pdf/ReportExportButton';
 import { addDays, formatDayLabel } from '@/lib/monthly-report/periods';
 import {
   RECON_NOTE, SHIFTS, TEXT_FIELDS, cleanFields, closingBalance, hms, isIsoDate, parseManual, sumShifts, totalDeposit, totalWithdrawal,
@@ -85,7 +85,6 @@ export function SettlementDaily() {
   };
 
   const data = loaded?.data;
-  const month = date.slice(0, 7);
   const input = (key: string, label: string, placeholder = '0') => (
     <TextInput aria-label={label} inputMode="decimal" disabled={!canUpload} placeholder={placeholder} value={fields[key] ?? ''} onChange={e => set(key, e.target.value)} className="min-w-32 text-right tabular-nums" />
   );
@@ -128,10 +127,13 @@ export function SettlementDaily() {
         description="SLA report per day: hits per shift, processing time and the bank balance. A report day runs 06:00 to 06:00 WIB."
         actions={(
           <>
-            <PdfReportButton label="Daily PDF" size="sm" title="SLA Report Settlement (PDF)" href={isIsoDate(date) && !invalid ? '/api/settlement-report/daily-pdf' : null} body={{ date, ...fields }}>
-              <p className="text-xs leading-5 text-[var(--mos-text-muted)]">{formatDayLabel(date)}, with the figures on this page.{dirty ? ' Some of them are not saved yet.' : ''}</p>
-            </PdfReportButton>
-            <a className="inline-flex h-8 cursor-pointer items-center rounded-[var(--mos-radius-control)] border border-[var(--mos-border)] bg-[var(--mos-panel)] px-3 text-xs font-medium text-[var(--mos-text)] transition duration-150 hover:border-[var(--mos-border-strong)] hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mos-accent-ring)]" href={`/api/settlement-report/daily-xlsx?month=${month}`}>Excel for {month}</a>
+            <ReportExportButton
+              title="Export SLA Report Settlement"
+              date={date}
+              disabled={!isIsoDate(date) || !!invalid}
+              dayNote={`Uses the figures on this page.${dirty ? ' Some of them are not saved yet.' : ''}`}
+              request={(period, format) => ({ url: '/api/settlement-report/daily-export', body: period === 'day' ? { ...fields, period, format, date } : { period, format, date } })}
+            />
           </>
         )}
       />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, DataTableFrame, FilterGroup, LoadingState, PageHeader, PageStack, Panel, TextInput, Toolbar } from '@/components/ui/dashboard';
-import { PdfReportButton } from '@/components/report-pdf/PdfReportButton';
+import { ReportExportButton } from '@/components/report-pdf/ReportExportButton';
 import { addDays } from '@/lib/monthly-report/periods';
 import {
   REJECTION_NOTE, REJECTION_REASONS, hourLabel, isIsoDate, longDate, performanceRows, sameDayPreviousMonth, sumHours, topRejections,
@@ -46,7 +46,6 @@ export function OnboardingDaily() {
     setCustomCompare(nextCompare);
   };
   const changeDate = (next: string) => show(next, '');
-  const month = date.slice(0, 7);
   const top = report ? topRejections(report.current) : [];
   const hourCells = (row: { auto: number; manual: number } | undefined) => [row?.auto, row?.manual, row && row.auto + row.manual].map((value, index) => <td key={index} className={`${right} ${index === 2 ? 'font-semibold' : ''}`}>{num(value)}</td>);
   const totals = (rows: HourRow[] | null) => (rows ? sumHours(rows) : undefined);
@@ -60,10 +59,12 @@ export function OnboardingDaily() {
         description="One day of registrations, accounts, KYC rejections and overnight KYC, next to the same day last month."
         actions={(
           <>
-            <PdfReportButton label="Daily PDF" size="sm" title="Daily Onboarding Report (PDF)" href={`/api/monthly-report/daily-pdf?date=${date}&compare=${compareDate}`}>
-              <p className="text-xs leading-5 text-[var(--mos-text-muted)]">{longDate(date)}, compared with {longDate(compareDate)}.</p>
-            </PdfReportButton>
-            <a className="inline-flex h-8 cursor-pointer items-center rounded-[var(--mos-radius-control)] border border-[var(--mos-border)] bg-[var(--mos-panel)] px-3 text-xs font-medium text-[var(--mos-text)] transition duration-150 hover:border-[var(--mos-border-strong)] hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mos-accent-ring)]" href={`/api/monthly-report/daily-xlsx?month=${month}`}>Excel for {month}</a>
+            <ReportExportButton
+              title="Export Daily Onboarding Report"
+              date={date}
+              dayNote={`Compared with ${longDate(compareDate)}. Weekly and monthly compare with the same days last month.`}
+              request={(period, format) => ({ url: `/api/monthly-report/daily-export?${new URLSearchParams({ period, format, date, ...(period === 'day' ? { compare: compareDate } : {}) })}` })}
+            />
           </>
         )}
       />
